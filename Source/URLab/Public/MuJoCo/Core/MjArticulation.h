@@ -449,6 +449,14 @@ public:
 	virtual void PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent) override;
 	virtual void OnConstruction(const FTransform& Transform) override;
 	virtual void PostEditMove(bool bFinished) override;
+
+	/**
+	 * Not while playing: a running model is bound to this actor's components
+	 * when it compiles, and a rerun replaces every one of them with unbound
+	 * copies (see the definition). An edit made in play keeps its component and
+	 * its new value instead.
+	 */
+	virtual void RerunConstructionScripts() override;
 #endif
 
 private:

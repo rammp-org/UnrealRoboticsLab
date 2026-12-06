@@ -1277,4 +1277,31 @@ void AMjArticulation::PostEditMove(bool bFinished)
 	}
 }
 
+void AMjArticulation::RerunConstructionScripts()
+{
+	// An edit made while playing ends here: a Details-panel change, or a Python
+	// `set_editor_property` that changes a value. Each re-registers the edited
+	// component and then asks its owner to rerun the construction script,
+	// which destroys every component the script made and creates new ones. The running model was bound to the old ones when it
+	// compiled (`ElementIndex`, the physics thread's `CachedController`), and
+	// nothing binds the new ones: the robot stops reading its bodies and the
+	// physics thread keeps calling a destroyed controller. A child actor sends
+	// the rerun to its parent, which destroys and respawns this actor instead;
+	// refusing here, before that redirect, covers it too.
+	//
+	// Refused, the edited component keeps its new value in place. What it reads
+	// as it runs takes the change at once; what the model compiled from it, or
+	// what was resolved when it bound, waits for the next compile.
+	const UWorld* World = GetWorld();
+	if (World != nullptr && World->IsGameWorld())
+	{
+		UE_LOG(LogURLab, Warning,
+			TEXT("'%s': not re-running the construction script while playing (the running model is bound to these components). ")
+				TEXT("The edited value stays on its component; settings compiled into the model or resolved at bind take effect at the next compile."),
+			*GetName());
+		return;
+	}
+	Super::RerunConstructionScripts();
+}
+
 #endif // WITH_EDITOR
