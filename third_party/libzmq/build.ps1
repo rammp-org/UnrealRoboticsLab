@@ -30,7 +30,9 @@ if (Test-Path $InstallDir) {
 # Sync libzmq submodule to the SHA URLab expects. Unconditional by design
 # (see MuJoCo/build.ps1 for the rationale). Pass -NoSubmoduleSync to keep
 # local edits in src/.
-$RepoDir = "src"
+# Anchored on the script, not the caller's working directory, so it runs from
+# any folder.
+$RepoDir = Join-Path $PSScriptRoot "src"
 if ($NoSubmoduleSync) {
     Write-Host "Skipping submodule sync (-NoSubmoduleSync). Using whatever is checked out in $RepoDir." -ForegroundColor Yellow
     if (-not (Test-Path (Join-Path $RepoDir "CMakeLists.txt"))) {
@@ -39,7 +41,7 @@ if ($NoSubmoduleSync) {
 } else {
     Write-Host "Syncing libzmq submodule to URLab's pinned commit..." -ForegroundColor Gray
     # --force for parity with MuJoCo/CoACD (see MuJoCo/build.ps1 for rationale).
-    git submodule update --init --recursive --force -- $RepoDir
+    git -C $PSScriptRoot submodule update --init --recursive --force -- src
     if ($LASTEXITCODE -ne 0) { throw "git submodule update failed for libzmq - is this a git checkout? Pass -NoSubmoduleSync to skip." }
 }
 

@@ -33,7 +33,9 @@ if (Test-Path $InstallDir) {
 # and building against stale source would produce a mismatched install that
 # URLab.Build.cs then rejects. Pass -NoSubmoduleSync to keep local edits in
 # src/ (e.g. while iterating on MuJoCo itself).
-$RepoDir = "src"
+# Anchored on the script, not the caller's working directory, so it runs from
+# any folder.
+$RepoDir = Join-Path $PSScriptRoot "src"
 if ($NoSubmoduleSync) {
     Write-Host "Skipping submodule sync (-NoSubmoduleSync). Using whatever is checked out in $RepoDir." -ForegroundColor Yellow
     if (-not (Test-Path (Join-Path $RepoDir "CMakeLists.txt"))) {
@@ -45,7 +47,7 @@ if ($NoSubmoduleSync) {
     # tree (custom CMakeLists overlay) and sibling deps use the same pattern
     # for consistency. Users iterating on submodule source should use
     # -NoSubmoduleSync instead of relying on working-tree preservation.
-    git submodule update --init --recursive --force -- $RepoDir
+    git -C $PSScriptRoot submodule update --init --recursive --force -- src
     if ($LASTEXITCODE -ne 0) { throw "git submodule update failed for MuJoCo - is this a git checkout? Pass -NoSubmoduleSync to skip." }
 }
 

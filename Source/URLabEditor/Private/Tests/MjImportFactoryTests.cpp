@@ -129,7 +129,13 @@ FString FactoryProbePython()
 struct FFactoryImportProbe
 {
 	FString AssetName;
-	UPackage* Package = nullptr;
+	/**
+	 * The package the import went into. Weak: a failed import force-deletes
+	 * what it made, and the garbage collection that comes with that frees the
+	 * package as well, so a raw pointer would dangle. Valid after an import
+	 * that succeeded.
+	 */
+	TWeakObjectPtr<UPackage> Package;
 	UObject* Result = nullptr;
 	bool bCancelled = false;
 
@@ -137,25 +143,38 @@ struct FFactoryImportProbe
 	{
 		const FString Unique = FGuid::NewGuid().ToString(EGuidFormats::Digits).Left(12);
 		AssetName = FString(TEXT("FactoryProbe_")) + Unique;
-		Package = CreatePackage(*(FString(TEXT("/Game/MuJoCoImportsTest/")) + AssetName));
+		UPackage* Target = CreatePackage(*(FString(TEXT("/Game/MuJoCoImportsTest/")) + AssetName));
+		Package = Target;
 
 		UMujocoImportFactory* Factory = NewObject<UMujocoImportFactory>();
-		Result = Factory->FactoryCreateFile(UBlueprint::StaticClass(), Package, FName(*AssetName),
+		Result = Factory->FactoryCreateFile(UBlueprint::StaticClass(), Target, FName(*AssetName),
 			RF_Public | RF_Standalone, XmlPath, nullptr, GWarn, bCancelled);
 	}
 
-	/** The Blueprint the import would have left behind, if it left one. */
-	UBlueprint* Leftover() const { return FindObject<UBlueprint>(Package, *AssetName); }
+	/** The object path the imported Blueprint has, or would have had. */
+	FString ObjectPath() const
+	{
+		return FString::Printf(TEXT("/Game/MuJoCoImportsTest/%s.%s"), *AssetName, *AssetName);
+	}
+
+	/**
+	 * The live Blueprint the import left behind, if it left one. Found by its
+	 * path rather than through the package, which a failed import can take
+	 * with it.
+	 */
+	UBlueprint* Leftover() const
+	{
+		UBlueprint* Found = FindObject<UBlueprint>(nullptr, *ObjectPath());
+		return IsValid(Found) ? Found : nullptr;
+	}
 
 	UBlueprint* AsBlueprint() const { return Cast<UBlueprint>(Result); }
 
 	bool RegisteredAsAsset() const
 	{
-		const FString ObjectPath = FString::Printf(TEXT("/Game/MuJoCoImportsTest/%s.%s"),
-			*AssetName, *AssetName);
 		FAssetRegistryModule& Registry =
 			FModuleManager::LoadModuleChecked<FAssetRegistryModule>(TEXT("AssetRegistry"));
-		return Registry.Get().GetAssetByObjectPath(FSoftObjectPath(ObjectPath)).IsValid();
+		return Registry.Get().GetAssetByObjectPath(FSoftObjectPath(ObjectPath())).IsValid();
 	}
 };
 
@@ -806,7 +825,7 @@ bool FMjImportCancelAndFailureLeaveNothing::RunTest(const FString& Parameters)
 
 		UMujocoImportFactory* Factory = NewObject<UMujocoImportFactory>();
 		bool bCancelled = false;
-		UObject* Second = Factory->FactoryCreateFile(UBlueprint::StaticClass(), First.Package,
+		UObject* Second = Factory->FactoryCreateFile(UBlueprint::StaticClass(), First.Package.Get(),
 			FName(*First.AssetName), RF_Public | RF_Standalone, GoodXml, nullptr, GWarn, bCancelled);
 
 		TestNull(TEXT("the second import produces nothing"), Second);
@@ -1184,7 +1203,7 @@ bool FMjReimportCarriesTheModelPath::RunTest(const FString& Parameters)
 	}
 
 	const FString Absolute = MjProjectAbsolutePath(CDO->MuJoCoXMLFile.FilePath);
-	UBlueprint* Child = FKismetEditorUtilities::CreateBlueprint(Blueprint->GeneratedClass, Probe.Package,
+	UBlueprint* Child = FKismetEditorUtilities::CreateBlueprint(Blueprint->GeneratedClass, Probe.Package.Get(),
 		*(Probe.AssetName + TEXT("_Child")), BPTYPE_Normal, UBlueprint::StaticClass(),
 		UBlueprintGeneratedClass::StaticClass());
 	if (!TestNotNull(TEXT("a child Blueprint"), Child))
