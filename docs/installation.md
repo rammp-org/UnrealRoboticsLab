@@ -26,8 +26,11 @@ page follows.
 === "Windows"
 
     Install Unreal Engine 5.7 through the Epic Games Launcher. You also
-    need **Visual Studio 2022 (17.10+) or 2025**, or **JetBrains Rider**, with the
-    *Game development with C++* workload, to compile the plugin.
+    need **Visual Studio 2022 (17.10+) or 2026**, or **JetBrains Rider**, with the
+    *Game development with C++* workload, to compile the plugin, and Visual
+    Studio's *C++ CMake tools for Windows* component (CMake and Ninja) for the
+    native dependencies, which build with the MSVC toolset Unreal uses
+    ([Windows toolchain](contributing/building.md#windows-toolchain)).
 
 === "Linux"
 

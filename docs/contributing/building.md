@@ -75,6 +75,15 @@ private static readonly bool SkipThirdPartyDriftChecks = true;
 !!! warning
     Flip it back to `false` before committing. Left `true`, your teammates lose the drift safety net (and the most common new-checkout failure, a missing `build_all` run, stops being caught).
 
+## Windows toolchain
+
+The Windows scripts (`third_party/*/build.ps1`, `protospec/build.ps1`) build with Ninja in the environment (`vcvars64`) of the MSVC toolset Unreal builds the plugin with, set up by `third_party/msvc_env.ps1`:
+
+- **Which toolset:** the one UnrealBuildTool picks, from the engine's `Engine/Config/Windows/Windows_SDK.json` (its preferred and banned MSVC versions). The engine is `UE_ROOT` if set, else the one the host project's `.uproject` names. Set `URLAB_VC_TOOLS_VERSION` to a folder under `VC\Tools\MSVC` to choose one by hand.
+- **Why:** ProtoSpec's archives link statically into the URLab module, and a static library built with a newer toolset than Unreal's fails to link (`LNK2019` on `__std_*` helpers). The Visual Studio generator would also tie the build to one Visual Studio version, and it takes that installation's newest toolset.
+- **Visual Studio 2022 or 2026**, with its *C++ CMake tools for Windows* component, which puts CMake and Ninja on `PATH` in that environment.
+- A build folder configured earlier for another generator or compiler is cleared before configuring.
+
 ## Build troubleshooting
 
 ### MSVC stack overflow (`0xC00000FD`)

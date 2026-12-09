@@ -4,6 +4,11 @@ param(
     [switch]$NoSubmoduleSync
 )
 
+# Ninja in the environment of the MSVC toolset Unreal builds with (see
+# ../msvc_env.ps1); set up before anything is removed.
+. (Join-Path $PSScriptRoot "../msvc_env.ps1")
+Enter-UnrealMsvcEnvironment
+
 # Convert to absolute path and normalize for CMake
 if (-not [System.IO.Path]::IsPathRooted($InstallDir)) {
     $InstallDir = Join-Path $PSScriptRoot $InstallDir
@@ -51,12 +56,14 @@ if ($LASTEXITCODE -ne 0 -or -not $InstalledSha) { throw "Failed to read HEAD SHA
 
 Push-Location $RepoDir
 
+Reset-StaleBuildTree "build"
 if (-not (Test-Path "build")) { New-Item -ItemType Directory -Path "build" }
 cd build
 
 Write-Host "Configuring MuJoCo..." -ForegroundColor Gray
 $cmakeArgs = @(
     "..",
+    "-G", "Ninja",
     "-DCMAKE_INSTALL_PREFIX=$InstallDir",
     "-DCMAKE_BUILD_TYPE=$BuildType",
     "-DMUJOCO_BUILD_EXAMPLES=OFF",
@@ -64,11 +71,11 @@ $cmakeArgs = @(
     "-DMUJOCO_BUILD_SIMULATE=OFF",
     "-DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded$($BuildType.Replace('Release', '').Replace('Debug', 'Debug'))DLL",
     # MuJoCo patches its fetched qhull with `git apply --reject`, which is not
-    # idempotent: applied twice it rejects every hunk and returns non-zero. On
-    # the Visual Studio generator MSBuild re-invokes CMake mid-build once the
-    # FetchContent deps have landed, so a build from a clean tree would re-run
-    # that patch and fail. Suppressing regeneration keeps the one successful
-    # configure authoritative for the rest of the build.
+    # idempotent: applied twice it rejects every hunk and returns non-zero. A
+    # build that re-runs CMake once the FetchContent deps have landed (as the
+    # Visual Studio generator's MSBuild did) would re-run that patch and fail.
+    # Suppressing regeneration keeps the one successful configure
+    # authoritative for the rest of the build.
     "-DCMAKE_SUPPRESS_REGENERATION=ON"
 )
 cmake @cmakeArgs
@@ -89,7 +96,9 @@ if ($LASTEXITCODE -ne 0) { throw "Installation failed for MuJoCo" }
 # does not build without one.
 $PluginOut = Join-Path $InstallDir "bin/mujoco_plugin"
 New-Item -ItemType Directory -Force -Path $PluginOut | Out-Null
-$PluginBuildDir = Join-Path (Get-Location) "bin/$BuildType"
+# bin/ under Ninja, bin/<config>/ under a multi-config generator.
+$PluginBuildDir = Join-Path (Get-Location) "bin"
+if (Test-Path (Join-Path $PluginBuildDir $BuildType)) { $PluginBuildDir = Join-Path $PluginBuildDir $BuildType }
 $PluginLibs = Get-ChildItem -Path $PluginBuildDir -Filter "*.dll" -ErrorAction SilentlyContinue |
     Where-Object { $_.Name -ne "mujoco.dll" }
 foreach ($Lib in $PluginLibs) {

@@ -154,10 +154,11 @@ void FURLabModule::StartupModule()
 	// collision and crash during module init.
 	bAllDepsLoaded &= LoadDependencyDLL(TEXT("mujoco.dll"), TEXT("MuJoCo"), TEXT("bin"));
 	// libzmq's CMake bakes <toolset>-<threading>-<abi> into the output
-	// name (e.g. libzmq-v143-mt-4_3_6.dll for VS 2022, libzmq-v144-*
-	// for newer toolsets). Glob so URLab works regardless of which VS
-	// version the user built third_party with.
-	bAllDepsLoaded &= LoadDependencyDLL(TEXT("libzmq-*-mt-*.dll"), TEXT("libzmq"), TEXT("bin"));
+	// name under the Visual Studio generator (e.g. libzmq-v143-mt-4_3_6.dll
+	// for VS 2022), and leaves the toolset out under Ninja, which
+	// third_party/libzmq/build.ps1 uses (libzmq-mt-4_3_6.dll). Glob so
+	// URLab loads either.
+	bAllDepsLoaded &= LoadDependencyDLL(TEXT("libzmq*-mt-*.dll"), TEXT("libzmq"), TEXT("bin"));
 	// After MuJoCo, which it links against.
 	bAllDepsLoaded &= LoadDependencyDLL(TEXT("urlab_mjshim.dll"), TEXT("MjShim"), TEXT("bin"));
 	bAllDepsLoaded &= LoadDependencyDLL(TEXT("lib_coacd.dll"), TEXT("CoACD"), TEXT("bin"));
