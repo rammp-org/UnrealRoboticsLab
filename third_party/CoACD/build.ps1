@@ -4,6 +4,11 @@ param(
     [switch]$NoSubmoduleSync
 )
 
+# Ninja in the environment of the MSVC toolset Unreal builds with (see
+# ../msvc_env.ps1); set up before anything is removed.
+. (Join-Path $PSScriptRoot "../msvc_env.ps1")
+Enter-UnrealMsvcEnvironment
+
 # Convert to absolute path and normalize for CMake
 if (-not [System.IO.Path]::IsPathRooted($InstallDir)) {
     $InstallDir = Join-Path $PSScriptRoot $InstallDir
@@ -59,6 +64,7 @@ if (Test-Path "../../CoACD_custom/public") {
     Copy-Item -Path "../../CoACD_custom/public/*" -Destination "public/" -Recurse -Force
 }
 
+Reset-StaleBuildTree "build"
 if (-not (Test-Path "build")) { New-Item -ItemType Directory -Path "build" }
 cd build
 
@@ -68,8 +74,7 @@ Write-Host "Configuring CoACD..." -ForegroundColor Gray
 # Usually this is default in CMake for MSVC if not specified otherwise.
 $cmakeArgs = @(
     "..",
-    "-G", "Visual Studio 17 2022",
-    "-A", "x64",
+    "-G", "Ninja",
     "-DCMAKE_INSTALL_PREFIX=$InstallDir",
     "-DCMAKE_BUILD_TYPE=$BuildType",
     "-DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded$($BuildType.Replace('Release', '').Replace('Debug', 'Debug'))DLL",

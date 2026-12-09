@@ -8,6 +8,11 @@ param(
 # not a submodule. The master script passes one argument set to every dep.
 $null = $NoSubmoduleSync
 
+# Ninja in the environment of the MSVC toolset Unreal builds with (see
+# ../msvc_env.ps1); set up before anything is removed.
+. (Join-Path $PSScriptRoot "../msvc_env.ps1")
+Enter-UnrealMsvcEnvironment
+
 if (-not [System.IO.Path]::IsPathRooted($InstallDir)) {
     $InstallDir = Join-Path $PSScriptRoot $InstallDir
 }
@@ -31,11 +36,12 @@ if (-not (Test-Path (Join-Path $MuJoCoDir "include/mujoco/mujoco.h"))) {
 
 Push-Location $PSScriptRoot
 
+Reset-StaleBuildTree "build"
 if (-not (Test-Path "build")) { New-Item -ItemType Directory -Path "build" | Out-Null }
 Push-Location build
 
 Write-Host "Configuring MjShim..." -ForegroundColor Gray
-cmake .. `
+cmake .. -G Ninja `
     "-DCMAKE_INSTALL_PREFIX=$InstallDir" `
     "-DCMAKE_BUILD_TYPE=$BuildType" `
     "-DMUJOCO_INSTALL_DIR=$MuJoCoDir"

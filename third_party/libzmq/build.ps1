@@ -4,6 +4,11 @@ param(
     [switch]$NoSubmoduleSync
 )
 
+# Ninja in the environment of the MSVC toolset Unreal builds with (see
+# ../msvc_env.ps1); set up before anything is removed.
+. (Join-Path $PSScriptRoot "../msvc_env.ps1")
+Enter-UnrealMsvcEnvironment
+
 # Convert to absolute path and normalize for CMake
 if (-not [System.IO.Path]::IsPathRooted($InstallDir)) {
     $InstallDir = Join-Path $PSScriptRoot $InstallDir
@@ -43,17 +48,23 @@ $InstalledSha = (git -C $RepoDir rev-parse HEAD).Trim()
 if ($LASTEXITCODE -ne 0 -or -not $InstalledSha) { throw "Failed to read HEAD SHA from $RepoDir - is the submodule initialised?" }
 
 Push-Location $RepoDir
+Reset-StaleBuildTree "build"
 if (-not (Test-Path "build")) { New-Item -ItemType Directory -Path "build" }
 cd build
 
 Write-Host "Configuring libzmq..." -ForegroundColor Gray
 $cmakeArgs = @(
     "..",
+    "-G", "Ninja",
     "-DCMAKE_INSTALL_PREFIX=$InstallDir",
     "-DCMAKE_BUILD_TYPE=$BuildType",
     "-DZMQ_BUILD_TESTS=OFF",
     "-DWITH_PERF_TOOL=OFF",
     "-DENABLE_DRAFTS=OFF",
+    # libzmq's MSVC precompiled header makes every source depend on
+    # precompiled.hpp, which Ninja rejects ("multiple rules generate
+    # precompiled.hpp"). It only speeds the build up.
+    "-DENABLE_PRECOMPILED=OFF",
     "-DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded$($BuildType.Replace('Release', '').Replace('Debug', 'Debug'))DLL"
 )
 cmake @cmakeArgs

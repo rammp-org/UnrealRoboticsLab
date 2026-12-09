@@ -24,6 +24,12 @@ param(
 
 $ErrorActionPreference = "Stop"
 
+# Ninja in the environment of the MSVC toolset Unreal builds with (see
+# ../third_party/msvc_env.ps1): these archives link statically into the URLab
+# module, so a newer toolset than Unreal's would not link (LNK2019 __std_*).
+. (Join-Path $PSScriptRoot "../third_party/msvc_env.ps1")
+Enter-UnrealMsvcEnvironment
+
 # Anchored on the script, not the caller's working directory, so it behaves the
 # same however it is invoked.
 if (-not [System.IO.Path]::IsPathRooted($InstallDir)) {
@@ -49,7 +55,10 @@ $Build = "$Src/build-urlab"
 
 Write-Host "Resolved install: $ProtospecInstallDir" -ForegroundColor Gray
 Write-Host "Configuring ProtoSpec from $Src..." -ForegroundColor Gray
-cmake -S $Src -B $Build -DCMAKE_BUILD_TYPE=$BuildType "-DMUJOCO_ROOT=$MujocoRoot" `
+Reset-StaleBuildTree $Build
+# Quoted: PowerShell passes an unquoted -DCMAKE_BUILD_TYPE=$BuildType through
+# as written, which only a multi-config generator ignores.
+cmake -S $Src -B $Build -G Ninja "-DCMAKE_BUILD_TYPE=$BuildType" "-DMUJOCO_ROOT=$MujocoRoot" `
     "-DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded$($BuildType.Replace('Release', '').Replace('Debug', 'Debug'))DLL"
 if ($LASTEXITCODE -ne 0) { throw "CMake configuration failed for ProtoSpec" }
 
@@ -70,9 +79,10 @@ Write-Host "Staging ProtoSpec into $ProtospecInstallDir..." -ForegroundColor Gra
 # Named rather than globbed: the build tree also holds the fixture-only archives
 # (the plain profile and the SDK authoring layer), which URLab must not link.
 # The harness is its own CMake subdirectory, so its archive lands one level
-# deeper than the rest; both output directories are searched.
+# deeper than the rest; both output directories are searched, as Ninja lays
+# them out and as a multi-config generator (a <config>/ folder in each) does.
 $StagedLibs = @("protospec", "protospec_core", "protospec_mjcf", "tinyxml2", "protospec_harness")
-$LibDirs = @("$Build/$BuildType", "$Build/harness/$BuildType")
+$LibDirs = @("$Build", "$Build/harness", "$Build/$BuildType", "$Build/harness/$BuildType")
 $BuiltLibs = @($StagedLibs | ForEach-Object {
     $name = "$_.lib"
     $found = $LibDirs | ForEach-Object { Join-Path $_ $name } | Where-Object { Test-Path $_ } | Select-Object -First 1
