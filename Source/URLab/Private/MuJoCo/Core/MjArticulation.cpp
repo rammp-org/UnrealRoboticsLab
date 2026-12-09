@@ -147,11 +147,15 @@ void AMjArticulation::PostInitializeComponents()
 
 	UMjTwistController* TwistCtrl = NewObject<UMjTwistController>(this, TEXT("TwistController"));
 
-	static UInputMappingContext* DefaultIMC = LoadObject<UInputMappingContext>(
+	// Looked up for each articulation, never cached in a static: once the last articulation goes (a level travel in a
+	// game or a package), nothing references these assets, garbage collection frees them, and a cached pointer would
+	// dangle -- the next articulation's SetupPlayerInputComponent then bound a freed action and crashed. LoadObject
+	// finds them in memory while they are loaded, and loads them again when they are not.
+	UInputMappingContext* DefaultIMC = LoadObject<UInputMappingContext>(
 		nullptr, TEXT("/UnrealRoboticsLab/Input/IMC_TwistControl.IMC_TwistControl"));
-	static UInputAction* DefaultMove = LoadObject<UInputAction>(
+	UInputAction* DefaultMove = LoadObject<UInputAction>(
 		nullptr, TEXT("/UnrealRoboticsLab/Input/IA_TwistMove.IA_TwistMove"));
-	static UInputAction* DefaultTurn = LoadObject<UInputAction>(
+	UInputAction* DefaultTurn = LoadObject<UInputAction>(
 		nullptr, TEXT("/UnrealRoboticsLab/Input/IA_TwistTurn.IA_TwistTurn"));
 
 	if (DefaultIMC != nullptr)
