@@ -92,9 +92,22 @@ public class URLab : ModuleRules
 			"EnhancedInput",
 			"Chaos",
 			"Landscape",
-			"Eigen",
-			"DesktopPlatform"
+			"Eigen"
 		});
+
+		// The replay manager's Load and Save dialogs. DesktopPlatform is a
+		// developer module, and an installed engine has no Shipping build of
+		// it, so a Shipping package goes without the dialogs rather than
+		// failing to link (LoadFromCSV still takes a path).
+		if (Target.Configuration != UnrealTargetConfiguration.Shipping)
+		{
+			PrivateDependencyModuleNames.Add("DesktopPlatform");
+			PrivateDefinitions.Add("URLAB_WITH_DESKTOP_PLATFORM=1");
+		}
+		else
+		{
+			PrivateDefinitions.Add("URLAB_WITH_DESKTOP_PLATFORM=0");
+		}
 
 		// rpclib: only its bundled msgpack-cxx headers (clmdep_msgpack
 		// namespace), which are header-only. Used by MsgpackHelpers for the

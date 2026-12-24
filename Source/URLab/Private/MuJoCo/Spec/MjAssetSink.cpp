@@ -8,12 +8,14 @@
 
 #include "MuJoCo/Spec/MjAssetSink.h"
 
+#include "Engine/StaticMesh.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "Utils/URLabLogging.h"
 #include "MuJoCo/Spec/MjSpecRef.h"
 #include "MuJoCo/Spec/MjNodeComponent.h"
 #include "MuJoCo/Spec/MjProjectPaths.h"
+#include "MuJoCo/Elements/MjMesh.h"
 
 namespace
 {
@@ -431,6 +433,7 @@ void FMjAssetSink::Collect(const FSpecRef& Spec)
 	// One entry per mount this pass hands out: the name, and the file it
 	// carries. Two assets that would take one name are what this is for.
 	TMap<FString, FString> Mounted;
+	int32 RecoveredCount = 0;
 
 	for (const FMjOrderedChild& Section : ChildrenOf(Spec, *Root))
 	{
@@ -494,6 +497,25 @@ void FMjAssetSink::Collect(const FSpecRef& Spec)
 				}
 			}
 
+			// Not on this machine, but imported: compile it from the asset.
+			// The mount gets a name of its own, with the extension MuJoCo
+			// decodes it by, and the reference is pointed at it like any
+			// other mount.
+			FString Recovered;
+			const UMjMesh* const MeshElement = bMesh ? Cast<UMjMesh>(Asset.Node) : nullptr;
+			if (Request.bMissing && bRecoverMissingMeshes && MeshElement != nullptr &&
+				MeshElement->WriteAssetForCompile(Recovered))
+			{
+				Request.ResolvedPath = Recovered;
+				Request.VfsName = UniqueMountName(Mounted, FPaths::ChangeExtension(Request.VfsName, TEXT("obj")), Recovered);
+				Request.bMissing = false;
+				++RecoveredCount;
+				if (bLoadBytes)
+				{
+					Request.bMissing = !FFileHelper::LoadFileToArray(Bytes, *Recovered);
+				}
+			}
+
 			Requests.Add(Request);
 			if (Request.bMissing)
 			{
@@ -516,6 +538,22 @@ void FMjAssetSink::Collect(const FSpecRef& Spec)
 				Sink->OnHeightField(Request, Bytes);
 			}
 		}
+	}
+
+	// Said once per model rather than per mesh, and by the pass that compiles
+	// (the ones that only list what a model needs do not load the bytes).
+	// Collision cooking welds and drops vertices, so a part compiled this way
+	// can be off from its file by a millimetre or two (an omni-wheel roller on
+	// RAMMP Gen1: 1.6 mm), which is enough to move a rolling robot a little
+	// differently.
+	if (RecoveredCount > 0 && bLoadBytes)
+	{
+		UE_LOG(LogURLab, Warning,
+			TEXT("[MjAssetSink] %d mesh file(s) of '%s' are not on this machine and were compiled from their imported ")
+			TEXT("assets' cooked collision, which can differ from the files by a few millimetres. Ship the files with ")
+			TEXT("the build (e.g. Project Settings > Packaging > Additional Non-Asset Directories to Copy) for an ")
+			TEXT("exact model."),
+			RecoveredCount, *MjProjectRelativePath(Root->SourceFile));
 	}
 #else
 	(void)Spec;

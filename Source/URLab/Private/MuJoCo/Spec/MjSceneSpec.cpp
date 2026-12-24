@@ -463,6 +463,7 @@ FMjCompiledScene FMjSceneSpecBuilder::Compile()
 		FMjSceneAssetCollector Collector;
 		FMjAssetSink Sink(Collector);
 		Sink.VfsPrefix = Prefix;
+		Sink.bRecoverMissingMeshes = true;
 		Sink.Collect(Spec);
 		for (const FMjAssetRequest& Request : Sink.GetRequests())
 		{

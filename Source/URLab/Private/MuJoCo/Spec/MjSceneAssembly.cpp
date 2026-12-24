@@ -45,6 +45,9 @@ TArray<FMjAssetRequest> MjCollectSceneAssets(const FMjSceneParticipant& Particip
 	FMjAssetSink Sink(Collector);
 	Sink.VfsPrefix = Participant.Prefix;
 	Sink.bLoadBytes = false;
+	// As the compile does, so the text written beside a scene names the same
+	// mounts it compiled with.
+	Sink.bRecoverMissingMeshes = true;
 	Sink.Collect(Participant.Spec);
 	return Sink.GetRequests();
 }
