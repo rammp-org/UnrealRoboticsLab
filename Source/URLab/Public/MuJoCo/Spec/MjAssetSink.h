@@ -197,6 +197,21 @@ struct URLAB_API FMjAssetSink
 	 */
 	bool bLoadBytes = true;
 
+	/**
+	 * Compile a `<mesh>` whose file is not on this machine from the asset it
+	 * was imported as (UMjMesh::WriteAssetForCompile), rather than report it
+	 * missing.
+	 *
+	 * For the passes that feed a compile, and the text written beside one, so
+	 * the two agree: such a mesh mounts as an OBJ under its own name (the
+	 * reference's name with an `.obj` extension, made unique), and the
+	 * request's ResolvedPath is the OBJ written for it. A package stages the
+	 * cooked assets but not the files they were imported from, which is what
+	 * this is for (ramms-sim#56). Off for the import and the file sync, which
+	 * are about the files themselves.
+	 */
+	bool bRecoverMissingMeshes = false;
+
 	/** Walk `Spec`'s asset section and emit one request per asset element. */
 	void Collect(const FSpecRef& Spec);
 

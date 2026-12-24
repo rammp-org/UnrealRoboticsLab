@@ -76,4 +76,24 @@ public:
 	 * portable. False when there is nothing to write or the write failed.
 	 */
 	bool DumpAssetToFile(const FString& BaseDirectory);
+
+	/**
+	 * Write `MeshAsset` out as an OBJ for a compile that cannot find `File`.
+	 *
+	 * A package stages the cooked asset but not the file it was imported
+	 * from (unless the project stages the file as well), and neither does a
+	 * checkout that leaves its source meshes out, so the compile takes the
+	 * asset's geometry instead (ramms-sim#56). The OBJ
+	 * goes into the project's scratch folder, `Saved/URLab/RecoveredMeshes`,
+	 * named after the asset, and `File` is left alone: it still names the file
+	 * the model was written against. The same export as DumpAssetToFile (the
+	 * cooked collision triangles, centimetres to metres, handedness and winding
+	 * flipped back), written through a temporary file so that two processes
+	 * sharing one Saved folder never read half of one. Close but not exact:
+	 * collision cooking welds and drops vertices, which moved an omni-wheel
+	 * roller of RAMMP Gen1 by up to 1.6 mm, so a project that wants the same
+	 * model as the editor stages the files. False when there is no asset, or
+	 * it has no cooked collision to write.
+	 */
+	bool WriteAssetForCompile(FString& OutPath) const;
 };
