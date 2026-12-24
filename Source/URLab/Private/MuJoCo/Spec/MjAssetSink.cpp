@@ -540,11 +540,13 @@ void FMjAssetSink::Collect(const FSpecRef& Spec)
 		}
 	}
 
-	// Said once per model rather than per mesh. Collision cooking welds and
-	// drops vertices, so a part compiled this way can be off from its file by
-	// a millimetre or two (an omni-wheel roller on RAMMP Gen1: 1.6 mm), which
-	// is enough to move a rolling robot a little differently.
-	if (RecoveredCount > 0)
+	// Said once per model rather than per mesh, and by the pass that compiles
+	// (the ones that only list what a model needs do not load the bytes).
+	// Collision cooking welds and drops vertices, so a part compiled this way
+	// can be off from its file by a millimetre or two (an omni-wheel roller on
+	// RAMMP Gen1: 1.6 mm), which is enough to move a rolling robot a little
+	// differently.
+	if (RecoveredCount > 0 && bLoadBytes)
 	{
 		UE_LOG(LogURLab, Warning,
 			TEXT("[MjAssetSink] %d mesh file(s) of '%s' are not on this machine and were compiled from their imported ")

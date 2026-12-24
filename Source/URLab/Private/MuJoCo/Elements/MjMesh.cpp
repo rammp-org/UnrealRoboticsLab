@@ -13,6 +13,7 @@
 #include "HAL/FileManager.h"
 #include "HAL/PlatformProcess.h"
 #include "Misc/Crc.h"
+#include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "PhysicsEngine/BodySetup.h"
 
@@ -46,6 +47,14 @@ int32 WriteCookedCollisionObj(UStaticMesh& Asset, const FString& Path)
 	return TriGeom.GetReference()->Elements().RequiresLargeIndices()
 			 ? MeshUtils::SaveMeshAsOBJSimple(Path, Vertices, TriGeom.GetReference()->Elements().GetLargeIndexBuffer())
 			 : MeshUtils::SaveMeshAsOBJSimple(Path, Vertices, TriGeom.GetReference()->Elements().GetSmallIndexBuffer());
+}
+
+/** Whether two files hold the same bytes. */
+bool SameContents(const FString& PathA, const FString& PathB)
+{
+	TArray<uint8> A, B;
+	return FFileHelper::LoadFileToArray(A, *PathA, FILEREAD_Silent) && FFileHelper::LoadFileToArray(B, *PathB, FILEREAD_Silent)
+		&& A == B;
 }
 } // namespace
 
@@ -120,7 +129,9 @@ bool UMjMesh::WriteAssetForCompile(FString& OutPath) const
 
 	// Written beside the target and moved over it, so a reader never sees a
 	// file that is still being written -- parallel instances that were given
-	// no Saved folder of their own share this one.
+	// no Saved folder of their own share this one. Windows refuses the move
+	// while another instance has the target open, which is no failure when that
+	// one wrote the same mesh.
 	const FString Temporary = FString::Printf(TEXT("%s.%u.tmp"), *OutPath, FPlatformProcess::GetCurrentProcessId());
 	if (WriteCookedCollisionObj(*MeshAsset, Temporary) == 0)
 	{
@@ -131,12 +142,16 @@ bool UMjMesh::WriteAssetForCompile(FString& OutPath) const
 	}
 	if (!IFileManager::Get().Move(*OutPath, *Temporary, /*Replace=*/true, /*EvenIfReadOnly=*/true))
 	{
+		const bool bThereAlready = SameContents(OutPath, Temporary);
 		IFileManager::Get().Delete(*Temporary, false, true, true);
-		UE_LOG(LogURLab, Warning, TEXT("[MjMesh] '%s': could not write '%s'"), *MjAssetElementName(*this), *OutPath);
-		return false;
+		if (!bThereAlready)
+		{
+			UE_LOG(LogURLab, Warning, TEXT("[MjMesh] '%s': could not write '%s'"), *MjAssetElementName(*this), *OutPath);
+			return false;
+		}
 	}
 
-	UE_LOG(LogURLab, Log, TEXT("[MjMesh] '%s': '%s' is not on this machine; compiling it from its asset '%s' (%s)"),
+	UE_LOG(LogURLab, Verbose, TEXT("[MjMesh] '%s': '%s' is not on this machine; compiling it from its asset '%s' (%s)"),
 		*MjAssetElementName(*this), *GetFile(), *MeshAsset->GetPathName(), *OutPath);
 	return true;
 }
