@@ -43,6 +43,7 @@
 #include "Bridge/BridgeServer.h"
 #include "Replay/MjReplayManager.h"
 #include "Kismet/GameplayStatics.h"
+#include "Misc/App.h"
 #include "Misc/Base64.h"
 #include "Misc/Paths.h"
 #include "Misc/FileHelper.h"
@@ -86,6 +87,14 @@ bool FURLabRpcDispatcher::RenderCamerasSync(AAMjManager* Mgr,
 		AAMjManager* M = WeakMgr.Get();
 		if (!M)
 			return;
+
+		// This task was launched from a transport's thread, which has no frame
+		// time to hand down, and UE 5.8 passes the lack of one on to the render
+		// thread: the capture's scene render then fails an ensure in
+		// FAppTime::Get, a second's hitch and a crash report at a client's first
+		// frame. Setting a clock value the game thread already has gives this
+		// task, and the renders it starts, the game thread's time.
+		FApp::SetFixedDeltaTime(FApp::GetFixedDeltaTime());
 
 		M->ApplyLatestRenderState();
 
@@ -175,13 +184,17 @@ bool FURLabRpcDispatcher::WaitForCameraFrames(AAMjManager* Mgr,
 			bAllReady = false;
 			continue;
 		}
-		// Mark it consumed so per-camera capture gating keeps it live.
+		// Mark it consumed so per-camera capture gating keeps it live, for as long
+		// as it is waited for: a frame can take longer than the gate stays open
+		// (RequestActiveTtlSeconds), as the first one does while its shaders
+		// compile, and a camera that went dormant by then would never render it.
 		Cam->TouchRequested();
 		while (Cam->GetLatestFrameId() < MinFrameId
 			   && FPlatformTime::Seconds() < Deadline
 			   && !bDraining.load(std::memory_order_acquire))
 		{
 			FPlatformProcess::SleepNoStats(0.002f);
+			Cam->TouchRequested();
 		}
 		if (Cam->GetLatestFrameId() >= MinFrameId)
 			CameraMinFrameIds.Add(Spec.Key, MinFrameId);
