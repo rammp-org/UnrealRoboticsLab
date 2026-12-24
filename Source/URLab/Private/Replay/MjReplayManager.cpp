@@ -28,7 +28,9 @@
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "Algo/BinarySearch.h"
+#if URLAB_WITH_DESKTOP_PLATFORM
 #include "DesktopPlatformModule.h"
+#endif
 #include "Framework/Application/SlateApplication.h"
 
 const FString AMjReplayManager::LiveSessionName = TEXT("Live Recording");
@@ -682,6 +684,7 @@ bool AMjReplayManager::LoadFromCSV(FString FilePath, float Timestep)
 
 bool AMjReplayManager::BrowseAndLoadCSV(float Timestep)
 {
+#if URLAB_WITH_DESKTOP_PLATFORM
 	IDesktopPlatform* DesktopPlatform = FDesktopPlatformModule::Get();
 	if (!DesktopPlatform)
 		return false;
@@ -744,10 +747,16 @@ bool AMjReplayManager::BrowseAndLoadCSV(float Timestep)
 		return LoadFromCSV(OutFiles[0], Timestep);
 	}
 	return false;
+#else
+	(void)Timestep;
+	UE_LOG(LogURLabReplay, Warning, TEXT("ReplayManager: no file dialog in this build (Shipping has no DesktopPlatform); load a recording with LoadFromCSV"));
+	return false;
+#endif
 }
 
 bool AMjReplayManager::BrowseAndSaveRecording()
 {
+#if URLAB_WITH_DESKTOP_PLATFORM
 	TArray<FMjReplayFrame>& Frames = GetActiveFrames();
 	if (Frames.Num() == 0)
 	{
@@ -874,6 +883,10 @@ bool AMjReplayManager::BrowseAndSaveRecording()
 		UE_LOG(LogURLabReplay, Log, TEXT("ReplayManager: Saved %d frames as JSON to '%s'"), Frames.Num(), *SavePath);
 		return bSaved;
 	}
+#else
+	UE_LOG(LogURLabReplay, Warning, TEXT("ReplayManager: no file dialog in this build (Shipping has no DesktopPlatform); the recording was not saved"));
+	return false;
+#endif
 }
 
 // --- Physics Thread Callbacks ---
